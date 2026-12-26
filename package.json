@@ -1,7 +1,7 @@
 {
   "name": "git-keep",
-  "version": "0.1.0",
-  "description": "Find and tidy the loose ends in your git repos: forgotten branches, squash-merged branches, stale stashes and unpushed work",
+  "version": "0.2.0",
+  "description": "See all your unfinished git work in one place, across every repo: unpushed commits, stashes, open PRs, stale and squash-merged branches",
   "type": "module",
   "bin": {
     "git-keep": "bin/git-keep.mjs"
@@ -20,13 +20,14 @@
   "keywords": [
     "git",
     "cli",
+    "multi-repo",
     "branches",
-    "cleanup",
-    "squash-merge",
+    "unpushed",
     "stash",
     "worktree",
     "pull-requests",
-    "standup",
+    "cleanup",
+    "squash-merge",
     "dashboard"
   ],
   "license": "MIT",

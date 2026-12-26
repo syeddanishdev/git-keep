@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -9,20 +9,24 @@ import { collect } from '../src/collect.mjs'
 import { ago, repoRoot } from '../src/git.mjs'
 import { parseNotes } from '../src/notes.mjs'
 import { recent } from '../src/recent.mjs'
-import { renderHtml } from '../src/render.mjs'
+import { renderHtml, renderWorkspaceHtml } from '../src/render.mjs'
 import { scan } from '../src/scan.mjs'
 import { standup, standupMarkdown } from '../src/standup.mjs'
 import { sync } from '../src/sync.mjs'
+import { collectAll } from '../src/workspace.mjs'
 
-const HELP = `git-keep: find and tidy the loose ends in your git repos.
+const HELP = `git-keep: see all your unfinished git work in one place, and never lose any of it.
 
 Commands
-  git keep [report]      Open one page with every branch, PR, stash and worktree not on your base branch
+  git keep [path]        Open one page with your unfinished work: in one repo, or in every repo under a folder
+                         (branches not on base, PRs, stashes, worktrees, uncommitted and unpushed work)
   git keep clean         List branches whose work is merged (squash merges too); --yes deletes them
   git keep sync          Fast-forward every local branch from its remote; list diverged ones
-  git keep standup       What you committed since the last workday, grouped by branch
-  git keep recent        Branches you checked out most recently
-  git keep scan [dir]    Find repos under dir with uncommitted, unpushed or stashed work
+  git keep scan [dir]    Quick offline terminal check for uncommitted, unpushed or stashed work under dir
+  git keep standup       Extra: what you committed since the last workday, grouped by branch
+  git keep recent        Extra: branches you checked out most recently
+
+  Use git keep -h (or git-keep --help): git itself answers git keep --help.
 
 Common options
   --repo <path>            Git repository (default: current folder)
@@ -34,6 +38,7 @@ Common options
   --config <file>          JSON config (default: .git-keep.json in the repo, if present)
 
 report
+  --depth <n>              Folder levels to search when path is not a repo (default: 3)
   --notes <file.md>        Markdown file with a note per branch (see README)
   --ticket-url <url>       Link ticket keys, e.g. https://acme.atlassian.net/browse/{key}
   --ticket-pattern <re>    Ticket key regex (default: [A-Z][A-Z0-9]+-\\d+)
@@ -57,7 +62,7 @@ recent
   --limit <n>              How many branches (default: 10)
 
 scan
-  --depth <n>              How many folder levels to search (default: 3)
+  --depth <n>              Folder levels to search (default: 3)
   --all                    Also list repos with nothing at risk
 `
 
@@ -111,8 +116,12 @@ if (cli.version) {
   process.exit(0)
 }
 
-const command = positionals[0] ?? 'report'
-if (!COMMANDS.includes(command)) fail(`Unknown command "${command}". Run git keep --help.`)
+const first = positionals[0]
+const command = COMMANDS.includes(first) ? first : 'report'
+const target = COMMANDS.includes(first) ? positionals[1] : first
+if (first && !COMMANDS.includes(first) && !existsSync(first.replace(/^~(?=\/)/, homedir()))) {
+  fail(`"${first}" is not a command or a folder. Run git keep -h.`)
+}
 
 const expand = (path, from) => (path?.startsWith('~/') ? join(homedir(), path.slice(2)) : path && resolve(from, path))
 const number = (value) => (value === undefined ? undefined : Number(value))
@@ -120,13 +129,16 @@ const defined = (object) => Object.fromEntries(Object.entries(object).filter(([,
 const json = (data) => console.log(JSON.stringify(data, null, 2))
 
 function options() {
+  const start = expand(cli.repo ?? (command === 'report' ? target : undefined), process.cwd()) ?? process.cwd()
   let repo
+  let dir
   try {
-    repo = repoRoot(expand(cli.repo, process.cwd()) ?? process.cwd())
+    repo = repoRoot(start)
   } catch {
-    fail(`Not a git repository: ${cli.repo ?? process.cwd()}`)
+    if (command === 'report' && !cli.repo && existsSync(start) && statSync(start).isDirectory()) dir = start
+    else fail(`Not a git repository: ${start}`)
   }
-  const configPath = expand(cli.config, process.cwd()) ?? join(repo, '.git-keep.json')
+  const configPath = expand(cli.config, process.cwd()) ?? join(repo ?? dir, '.git-keep.json')
   if (cli.config && !existsSync(configPath)) fail(`Config file not found: ${configPath}`)
   const config = existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')) : {}
   const configDir = dirname(configPath)
@@ -150,8 +162,10 @@ function options() {
       fetch: cli['no-fetch'] ? false : undefined,
       gh: cli['no-gh'] ? false : undefined,
       open: cli['no-open'] ? false : undefined,
+      depth: number(cli.depth),
     }),
     repo,
+    dir,
   }
 }
 
@@ -163,17 +177,43 @@ function openFile(file) {
   spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref()
 }
 
+function attachNotes(opts, branches) {
+  const notes = opts.notes ? parseNotes(readFileSync(opts.notes, 'utf8'), branches.map((b) => b.name)) : new Map()
+  for (const branch of branches) branch.note = notes.get(branch.name) ?? { what: '', next: '' }
+}
+
+const renderOpts = (opts) => ({ ...opts, hasNotes: Boolean(opts.notes), notesName: opts.notes && basename(opts.notes) })
+
+function workspaceReport(opts) {
+  const progress = !cli.json && process.stderr.isTTY
+  const results = collectAll({
+    ...opts,
+    onProgress: (i, n, name) => progress && process.stderr.write(`\r\x1b[2K${opts.fetch ? 'Fetching' : 'Reading'} ${i}/${n} ${name}`),
+  })
+  if (progress) process.stderr.write('\r\x1b[2K')
+  if (!results.length) fail(`No git repositories found in ${opts.dir} (searched ${opts.depth ?? 3} levels; try --depth).`)
+  for (const r of results) attachNotes(opts, r.branches)
+  if (cli.json) return json(results)
+
+  const out = opts.out ?? join(tmpdir(), `git-keep-${basename(opts.dir)}.html`)
+  writeFileSync(out, renderWorkspaceHtml(results, { ...renderOpts(opts), dir: opts.dir }))
+  const look = results.filter((r) => r.summary.needsLook).length
+  const risky = results.filter((r) => r.summary.atRisk).length
+  console.log(`${results.length} repos, ${look} need a look, ${risky} with work only on this machine → ${out}`)
+  if (opts.open) openFile(out)
+}
+
 function report(opts) {
   if (opts.notes && !existsSync(opts.notes)) fail(`Notes file not found: ${opts.notes}`)
+  if (opts.dir) return workspaceReport(opts)
   if (opts.fetch && !cli.json) process.stderr.write('Fetching… ')
   const data = collect(opts)
   if (opts.fetch && !cli.json) process.stderr.write('done\n')
-  const notes = opts.notes ? parseNotes(readFileSync(opts.notes, 'utf8'), data.branches.map((b) => b.name)) : new Map()
-  for (const branch of data.branches) branch.note = notes.get(branch.name) ?? { what: '', next: '' }
+  attachNotes(opts, data.branches)
   if (cli.json) return json(data)
 
   const out = opts.out ?? join(tmpdir(), `git-keep-${data.repoName}.html`)
-  writeFileSync(out, renderHtml(data, { ...opts, hasNotes: Boolean(opts.notes), notesName: opts.notes && basename(opts.notes) }))
+  writeFileSync(out, renderHtml(data, renderOpts(opts)))
   console.log(`${data.branches.length} branches, ${data.stashes.length} stashes, ${data.worktrees.length} worktrees → ${out}`)
   if (opts.open) openFile(out)
 }
@@ -239,7 +279,7 @@ function recentCommand(opts) {
 }
 
 function scanCommand() {
-  const dir = expand(positionals[1] ?? '.', process.cwd())
+  const dir = expand(target ?? '.', process.cwd())
   if (!existsSync(dir)) fail(`Folder not found: ${dir}`)
   const repos = scan({ dir, depth: number(cli.depth) ?? 3 })
   if (cli.json) return json(repos)
@@ -250,8 +290,8 @@ function scanCommand() {
     const parts = []
     if (!r.hasRemote) parts.push(c.red('no remote'))
     if (r.uncommitted) parts.push(c.yellow(`${r.uncommitted} uncommitted`))
-    if (r.unpushed) parts.push(c.red(`${r.unpushed} unpushed commits`) + c.dim(` on ${r.unpushedBranches.map((b) => b.name).join(', ')}`))
-    if (r.stashes) parts.push(c.yellow(`${r.stashes} stashes`))
+    if (r.unpushed) parts.push(c.red(`${r.unpushed} unpushed commit${r.unpushed === 1 ? '' : 's'}`) + c.dim(` on ${r.unpushedBranches.map((b) => b.name).join(', ')}`))
+    if (r.stashes) parts.push(c.yellow(`${r.stashes} stash${r.stashes === 1 ? '' : 'es'}`))
     console.log(`${r.atRisk ? c.red('●') : c.green('●')} ${c.bold(name)}  ${parts.join(c.dim(' · ')) || c.dim('all pushed')}`)
   }
   console.log(c.dim(`\n${repos.length} repos scanned, ${atRisk.length} with work that exists only on this machine.`))

@@ -46,14 +46,14 @@ export function detectBase(run, remote) {
   throw new Error(`Could not find the base branch on "${remote}". Pass --base, e.g. --base ${remote}/main`)
 }
 
-export function pullRequests(run) {
+export function pullRequests(run, { quiet = false } = {}) {
   try {
     return JSON.parse(
       run('gh', ['pr', 'list', '--author', '@me', '--state', 'all', '--limit', '300',
         '--json', 'number,headRefName,headRefOid,state,isDraft,title,url']),
     )
   } catch {
-    console.warn('gh pr list failed, so pull requests are not checked. Check `gh auth status`, or pass --no-gh.')
+    if (!quiet) console.warn('gh pr list failed, so pull requests are not checked. Check `gh auth status`, or pass --no-gh.')
     return []
   }
 }

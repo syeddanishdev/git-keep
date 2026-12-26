@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { basename } from 'node:path'
 import { SEP, daysAgo, detectBase, fetchRemote, latestPr, lines, pullRequests, runner, worktrees } from './git.mjs'
+import { inspectRepo } from './scan.mjs'
 
 function status(branch, pr) {
   if (pr?.state === 'MERGED') return 'merged'
@@ -9,7 +10,7 @@ function status(branch, pr) {
   return branch.local ? 'pushed' : 'remote'
 }
 
-export function collect({ repo, base, remote = 'origin', allAuthors = false, fetch = true, gh = true, staleBehind = 20, staleDays = 30 }) {
+export function collect({ repo, base, remote = 'origin', allAuthors = false, fetch = true, gh = true, quiet = false, staleBehind = 20, staleDays = 30 }) {
   const run = runner(repo)
   const git = (...args) => run('git', args)
 
@@ -36,7 +37,8 @@ export function collect({ repo, base, remote = 'origin', allAuthors = false, fet
     }))
     .filter((b) => !localNames.has(b.name))
 
-  const prs = gh ? pullRequests(run) : []
+  const onGithub = /github/i.test(run('git', ['remote', 'get-url', remote], { allowFail: true }))
+  const prs = gh && onGithub ? pullRequests(run, { quiet }) : []
 
   const branches = [...local, ...remoteOnly].map((b) => {
     const [behind, ahead] = git('rev-list', '--left-right', '--count', `${base}...${b.ref}`).split(/\s+/).map(Number)
@@ -75,5 +77,6 @@ export function collect({ repo, base, remote = 'origin', allAuthors = false, fet
     branches,
     stashes,
     worktrees: trees,
+    risk: inspectRepo(repo),
   }
 }
