@@ -14,15 +14,15 @@ import { scan } from '../src/scan.mjs'
 import { standup, standupMarkdown } from '../src/standup.mjs'
 import { sync } from '../src/sync.mjs'
 
-const HELP = `loose-ends: find and tidy the loose ends in your git repos.
+const HELP = `git-keep: find and tidy the loose ends in your git repos.
 
 Commands
-  loose-ends [report]      Open one page with every branch, PR, stash and worktree not on your base branch
-  loose-ends clean         List branches whose work is merged (squash merges too); --yes deletes them
-  loose-ends sync          Fast-forward every local branch from its remote; list diverged ones
-  loose-ends standup       What you committed since the last workday, grouped by branch
-  loose-ends recent        Branches you checked out most recently
-  loose-ends scan [dir]    Find repos under dir with uncommitted, unpushed or stashed work
+  git keep [report]      Open one page with every branch, PR, stash and worktree not on your base branch
+  git keep clean         List branches whose work is merged (squash merges too); --yes deletes them
+  git keep sync          Fast-forward every local branch from its remote; list diverged ones
+  git keep standup       What you committed since the last workday, grouped by branch
+  git keep recent        Branches you checked out most recently
+  git keep scan [dir]    Find repos under dir with uncommitted, unpushed or stashed work
 
 Common options
   --repo <path>            Git repository (default: current folder)
@@ -31,7 +31,7 @@ Common options
   --json                   Print data as JSON (every command)
   --no-fetch               Skip git fetch --prune (report, clean, sync)
   --no-gh                  Skip GitHub CLI pull request lookup (report, clean)
-  --config <file>          JSON config (default: .loose-ends.json in the repo, if present)
+  --config <file>          JSON config (default: .git-keep.json in the repo, if present)
 
 report
   --notes <file.md>        Markdown file with a note per branch (see README)
@@ -112,7 +112,7 @@ if (cli.version) {
 }
 
 const command = positionals[0] ?? 'report'
-if (!COMMANDS.includes(command)) fail(`Unknown command "${command}". Run loose-ends --help.`)
+if (!COMMANDS.includes(command)) fail(`Unknown command "${command}". Run git keep --help.`)
 
 const expand = (path, from) => (path?.startsWith('~/') ? join(homedir(), path.slice(2)) : path && resolve(from, path))
 const number = (value) => (value === undefined ? undefined : Number(value))
@@ -126,7 +126,7 @@ function options() {
   } catch {
     fail(`Not a git repository: ${cli.repo ?? process.cwd()}`)
   }
-  const configPath = expand(cli.config, process.cwd()) ?? join(repo, '.loose-ends.json')
+  const configPath = expand(cli.config, process.cwd()) ?? join(repo, '.git-keep.json')
   if (cli.config && !existsSync(configPath)) fail(`Config file not found: ${configPath}`)
   const config = existsSync(configPath) ? JSON.parse(readFileSync(configPath, 'utf8')) : {}
   const configDir = dirname(configPath)
@@ -172,7 +172,7 @@ function report(opts) {
   for (const branch of data.branches) branch.note = notes.get(branch.name) ?? { what: '', next: '' }
   if (cli.json) return json(data)
 
-  const out = opts.out ?? join(tmpdir(), `loose-ends-${data.repoName}.html`)
+  const out = opts.out ?? join(tmpdir(), `git-keep-${data.repoName}.html`)
   writeFileSync(out, renderHtml(data, { ...opts, hasNotes: Boolean(opts.notes), notesName: opts.notes && basename(opts.notes) }))
   console.log(`${data.branches.length} branches, ${data.stashes.length} stashes, ${data.worktrees.length} worktrees → ${out}`)
   if (opts.open) openFile(out)
@@ -202,7 +202,7 @@ function clean(opts) {
   if (cli.yes && deleted.length) {
     console.log(c.dim(`\nUndo one with: git branch <name> <sha>, e.g. git branch ${deleted[0].name} ${deleted[0].tip.slice(0, 7)}`))
   } else if (!cli.yes && (plan.remove.length || plan.prunable.length)) {
-    console.log(c.dim('\nRun loose-ends clean --yes to delete them.'))
+    console.log(c.dim('\nRun git keep clean --yes to delete them.'))
   }
 }
 

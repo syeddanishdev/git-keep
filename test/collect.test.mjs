@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { collect } from '../src/collect.mjs'
 
-const root = mkdtempSync(join(tmpdir(), 'loose-ends-test-'))
+const root = mkdtempSync(join(tmpdir(), 'git-keep-test-'))
 const remote = join(root, 'remote.git')
 const repo = join(root, 'repo')
 const other = join(root, 'other')

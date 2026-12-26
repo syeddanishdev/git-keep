@@ -17,7 +17,7 @@ export function sync({ repo, remote = 'origin', fetch = true, dryRun = false }) 
       continue
     }
     if (track === '[gone]') {
-      results.push({ name, state: 'gone', detail: 'remote branch deleted (see loose-ends clean)' })
+      results.push({ name, state: 'gone', detail: 'remote branch deleted (see git keep clean)' })
       continue
     }
     const [ahead, behind] = git('rev-list', '--left-right', '--count', `${name}...${upstream}`).split(/\s+/).map(Number)
@@ -42,7 +42,7 @@ export function sync({ repo, remote = 'origin', fetch = true, dryRun = false }) 
       results.push({ name, state: 'blocked', detail: `${plural(behind, 'commit')} behind, checked out at ${checkedOut.get(name)}` })
     } else {
       const target = git('rev-parse', upstream)
-      git('update-ref', '-m', `loose-ends sync: fast-forward to ${upstream}`, `refs/heads/${name}`, target, tip)
+      git('update-ref', '-m', `git-keep sync: fast-forward to ${upstream}`, `refs/heads/${name}`, target, tip)
       results.push({ name, state: 'updated', detail: `fast-forwarded ${plural(behind, 'commit')}` })
     }
   }

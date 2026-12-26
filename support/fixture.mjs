@@ -26,7 +26,7 @@ export function clone(root, remote, name, user = 'Me') {
 }
 
 export function setup() {
-  const root = mkdtempSync(join(tmpdir(), 'loose-ends-test-'))
+  const root = mkdtempSync(join(tmpdir(), 'git-keep-test-'))
   const remote = join(root, 'remote.git')
   git(root, 'init', '-q', '--bare', '-b', 'main', remote)
   const seed = clone(root, remote, 'seed')

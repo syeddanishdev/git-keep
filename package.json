@@ -1,17 +1,17 @@
 {
-  "name": "loose-ends",
+  "name": "git-keep",
   "version": "0.1.0",
   "description": "Find and tidy the loose ends in your git repos: forgotten branches, squash-merged branches, stale stashes and unpushed work",
   "type": "module",
   "bin": {
-    "loose-ends": "bin/loose-ends.mjs"
+    "git-keep": "bin/git-keep.mjs"
   },
   "files": [
     "bin",
     "src"
   ],
   "scripts": {
-    "start": "node bin/loose-ends.mjs",
+    "start": "node bin/git-keep.mjs",
     "test": "node --test"
   },
   "engines": {
@@ -33,10 +33,10 @@
   "author": "Danish Ali (https://github.com/syeddanishdev)",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/syeddanishdev/loose-ends.git"
+    "url": "git+https://github.com/syeddanishdev/git-keep.git"
   },
-  "homepage": "https://github.com/syeddanishdev/loose-ends#readme",
+  "homepage": "https://github.com/syeddanishdev/git-keep#readme",
   "bugs": {
-    "url": "https://github.com/syeddanishdev/loose-ends/issues"
+    "url": "https://github.com/syeddanishdev/git-keep/issues"
   }
 }
