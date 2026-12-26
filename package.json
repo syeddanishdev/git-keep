@@ -1,0 +1,42 @@
+{
+  "name": "loose-ends",
+  "version": "0.1.0",
+  "description": "Find and tidy the loose ends in your git repos: forgotten branches, squash-merged branches, stale stashes and unpushed work",
+  "type": "module",
+  "bin": {
+    "loose-ends": "bin/loose-ends.mjs"
+  },
+  "files": [
+    "bin",
+    "src"
+  ],
+  "scripts": {
+    "start": "node bin/loose-ends.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "git",
+    "cli",
+    "branches",
+    "cleanup",
+    "squash-merge",
+    "stash",
+    "worktree",
+    "pull-requests",
+    "standup",
+    "dashboard"
+  ],
+  "license": "MIT",
+  "author": "Danish Ali (https://github.com/syeddanishdev)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/syeddanishdev/loose-ends.git"
+  },
+  "homepage": "https://github.com/syeddanishdev/loose-ends#readme",
+  "bugs": {
+    "url": "https://github.com/syeddanishdev/loose-ends/issues"
+  }
+}
