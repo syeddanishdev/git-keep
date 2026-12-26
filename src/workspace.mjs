@@ -1,4 +1,4 @@
-import { basename, relative } from 'node:path'
+import { basename, relative, sep } from 'node:path'
 import { collect } from './collect.mjs'
 import { findRepos, inspectRepo } from './scan.mjs'
 
@@ -22,7 +22,7 @@ export function summarize(data) {
 export function collectAll({ dir, depth = 3, onProgress, ...opts }) {
   const repos = findRepos(dir, depth)
   return repos.map((repo, index) => {
-    const repoName = relative(dir, repo) || basename(repo)
+    const repoName = (relative(dir, repo) || basename(repo)).split(sep).join('/')
     onProgress?.(index + 1, repos.length, repoName)
     let data
     try {
